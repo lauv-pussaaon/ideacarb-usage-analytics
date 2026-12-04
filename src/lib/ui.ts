@@ -56,9 +56,9 @@ export const searchFieldSx = {
 
 export const quietChipSx = {
   fontWeight: 600,
-  borderRadius: 1.5,
-  height: 44,
-  fontSize: '1.05rem',
+  borderRadius: 999,
+  height: 32,
+  fontSize: '0.8125rem',
 } as const
 
 export const kpiValueSx = {
@@ -69,7 +69,7 @@ export const kpiValueSx = {
 } as const
 
 export const dataGridPaperSx = {
-  minHeight: 520,
+  minHeight: 420,
   width: '100%',
   backgroundColor: 'background.paper',
   borderRadius: 3,
@@ -80,10 +80,10 @@ export const dataGridPaperSx = {
 
 export const codeBadgeSx = {
   flexShrink: 0,
-  height: 40,
+  height: 28,
   borderRadius: 1.5,
   fontWeight: 700,
-  fontSize: '1.05rem',
+  fontSize: '0.8125rem',
   fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
   letterSpacing: '0.01em',
   bgcolor: 'grey.100',
@@ -92,26 +92,26 @@ export const codeBadgeSx = {
 
 export const dataGridProps = {
   disableColumnMenu: true,
-  rowHeight: 108,
-  columnHeaderHeight: 68,
+  rowHeight: 56,
+  columnHeaderHeight: 44,
 } as const
 
 export const dataGridSx = {
   border: 'none',
-  minHeight: 520,
+  minHeight: 420,
   '& .MuiDataGrid-columnHeaders': {
     backgroundColor: 'grey.50',
     borderBottom: '1px solid',
     borderColor: 'divider',
   },
   '& .MuiDataGrid-columnHeaderTitle': {
-    fontSize: '1.05rem',
+    fontSize: '0.8125rem',
     fontWeight: 600,
     color: 'text.secondary',
     letterSpacing: '0.02em',
   },
   '& .MuiDataGrid-cell': {
-    fontSize: '1.05rem',
+    fontSize: '0.875rem',
     borderBottom: '1px solid',
     borderColor: 'divider',
     display: 'flex',

@@ -16,17 +16,16 @@ import {
   ToggleButtonGroup,
   Typography,
 } from '@mui/material'
-import { FileDownload, Groups, Visibility, Business } from '@mui/icons-material'
+import { Apartment, CalendarMonth, FileDownload, PersonOutline, Search } from '@mui/icons-material'
 import { DataGrid, type GridColDef, type GridPaginationModel, type GridSortModel } from '@mui/x-data-grid'
 import { getUsageOverview } from '@/lib/api'
 import { downloadAnalyticsExport } from '@/lib/download'
 import { formatDateTime } from '@/lib/datetime'
 import { ACCOUNT_TYPES, accountTypeColor, accountTypeLabel } from '@/lib/labels'
-import { cardSx, codeBadgeSx, dataGridPaperSx, dataGridProps, dataGridSx, filterControlSx, pageShellSx, pageTitleSx, pillGroupSx, quietChipSx, searchFieldSx } from '@/lib/ui'
-import { ACTIVE_CLIENTS, DEFAULT_PRIMARY, DEFAULT_SECONDARY } from '@/theme/tokens'
+import { codeBadgeSx, dataGridPaperSx, dataGridProps, dataGridSx, pageShellSx, pageTitleSx, quietChipSx } from '@/lib/ui'
+import { FOREST } from '@/theme/tokens'
 import type { UsageOverview } from '@/types/analytics'
 import UsageChart from '@/components/UsageChart'
-import MetricCard from '@/components/MetricCard'
 import Sparkline from '@/components/Sparkline'
 
 type Preset = 'today' | '7' | '30' | 'custom'
@@ -37,6 +36,20 @@ function localDate(offsetDays = 0): string {
   const month = String(date.getMonth() + 1).padStart(2, '0')
   const day = String(date.getDate()).padStart(2, '0')
   return `${date.getFullYear()}-${month}-${day}`
+}
+
+function shareLabel(active: number, total: number): string {
+  if (total <= 0) return '0%'
+  const rounded = Math.round((active / total) * 10000) / 100
+  const text = Number.isInteger(rounded) ? String(rounded) : rounded.toFixed(2)
+  return `${text}%`
+}
+
+function presetLabel(preset: Preset, from: string, to: string): string {
+  if (preset === 'today') return 'วันนี้'
+  if (preset === '7') return '7 วัน'
+  if (preset === '30') return '30 วัน'
+  return `${from} – ${to}`
 }
 
 function rangeFor(preset: Preset, customFrom: string, customTo: string): { from: string; to: string } {
@@ -167,7 +180,6 @@ export default function AnalyticsPage() {
   const selectedClients = (data?.directory ?? []).filter((entry) => organizationIds.includes(entry.organization_id))
   const clientCount = data?.kpis.client_count ?? 0
   const activeClients = data?.kpis.active_clients ?? 0
-  const activeShare = clientCount > 0 ? Math.round((activeClients / clientCount) * 100) : 0
 
   async function exportExcel() {
     setExporting(true)
@@ -189,30 +201,34 @@ export default function AnalyticsPage() {
     }
   }
 
+  const fieldSx = {
+    bgcolor: '#fff',
+    borderRadius: 2,
+    '& .MuiOutlinedInput-root': { borderRadius: 2, bgcolor: '#fff' },
+  }
+
   return (
     <Box sx={pageShellSx}>
-      <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 2, mb: 1 }}>
-        <Typography variant="h4" sx={pageTitleSx}>วิเคราะห์การใช้งานลูกค้า</Typography>
+      <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 2, mb: 2.5 }}>
+        <Typography variant="h4" sx={{ ...pageTitleSx, color: FOREST }}>วิเคราะห์การใช้งานลูกค้า</Typography>
         <Button
           variant="contained"
-          startIcon={exporting ? <CircularProgress size={18} color="inherit" /> : <FileDownload />}
+          startIcon={exporting ? <CircularProgress size={16} color="inherit" /> : <FileDownload />}
           disabled={loading || exporting}
           onClick={() => { void exportExcel() }}
-          sx={{ flexShrink: 0 }}
+          sx={{ flexShrink: 0, bgcolor: FOREST, borderRadius: 2, px: 2, boxShadow: 'none', '&:hover': { bgcolor: '#0e4d3c' } }}
         >
           ส่งออก Excel
         </Button>
       </Box>
-      <Typography variant="body1" color="text.secondary" sx={{ mb: 3 }}>
-        ตัวกรองมีผลกับตัวเลข กราฟ และตารางทั้งหน้า
-      </Typography>
 
-      {error && <Alert severity="error" sx={{ mb: 3 }}>{error}</Alert>}
+      {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
 
-      <Paper elevation={0} sx={{ ...cardSx, p: 3, mb: 3, width: '100%', display: 'flex', flexDirection: 'column', gap: 2.5 }}>
-        <Box>
-          <Typography color="text.secondary" sx={{ mb: 1.5 }}>ช่วงเวลา</Typography>
-          <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1.5, alignItems: 'center' }}>
+      <Paper elevation={0} sx={{ p: 2, mb: 2.5, width: '100%', bgcolor: '#f3f6f4', border: '1px solid #e6eee9', borderRadius: 3 }}>
+        <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1.5, alignItems: 'center', justifyContent: 'space-between', mb: 1.5 }}>
+          <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1.25, alignItems: 'center' }}>
+            <CalendarMonth sx={{ fontSize: 18, color: 'text.secondary' }} />
+            <Typography sx={{ color: 'text.secondary', fontWeight: 600 }}>ช่วงเวลา</Typography>
             <ToggleButtonGroup
               exclusive
               value={preset}
@@ -221,7 +237,24 @@ export default function AnalyticsPage() {
                 setPreset(value)
                 setPage(1)
               }}
-              sx={pillGroupSx}
+              sx={{
+                gap: 0.5,
+                '& .MuiToggleButtonGroup-grouped': {
+                  border: 0,
+                  borderRadius: '999px !important',
+                  px: 1.5,
+                  py: 0.4,
+                  textTransform: 'none',
+                  color: 'text.secondary',
+                },
+                '& .MuiToggleButton-root.Mui-selected': {
+                  bgcolor: '#fff',
+                  color: FOREST,
+                  fontWeight: 700,
+                  boxShadow: '0 1px 2px rgba(15, 23, 42, 0.08)',
+                  '&:hover': { bgcolor: '#fff' },
+                },
+              }}
             >
               <ToggleButton value="today">วันนี้</ToggleButton>
               <ToggleButton value="7">7 วัน</ToggleButton>
@@ -230,13 +263,12 @@ export default function AnalyticsPage() {
             </ToggleButtonGroup>
             {preset === 'custom' && (
               <>
-                <TextField type="date" value={customFrom} onChange={(event) => { setCustomFrom(event.target.value); setPage(1) }} sx={filterControlSx} />
-                <TextField type="date" value={customTo} onChange={(event) => { setCustomTo(event.target.value); setPage(1) }} sx={filterControlSx} />
+                <TextField type="date" size="small" value={customFrom} onChange={(event) => { setCustomFrom(event.target.value); setPage(1) }} sx={fieldSx} />
+                <TextField type="date" size="small" value={customTo} onChange={(event) => { setCustomTo(event.target.value); setPage(1) }} sx={fieldSx} />
               </>
             )}
           </Box>
-        </Box>
-        <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: '1fr 1fr' }, gap: 2 }}>
+          <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1.25, alignItems: 'center', flex: '1 1 420px', maxWidth: '100%', justifyContent: 'flex-end' }}>
           <Autocomplete
             multiple
             options={data?.directory ?? []}
@@ -257,7 +289,7 @@ export default function AnalyticsPage() {
                   <ListSubheader
                     component="div"
                     sx={{
-                      fontSize: '1.05rem',
+                      fontSize: '0.8125rem',
                       fontWeight: 700,
                       lineHeight: 1.4,
                       whiteSpace: 'nowrap',
@@ -288,117 +320,127 @@ export default function AnalyticsPage() {
               setPage(1)
             }}
             sx={{
-              ...filterControlSx,
+              minWidth: 220,
+              flex: '1 1 220px',
+              ...fieldSx,
               '& .MuiChip-root': {
-                height: 'auto',
-                fontSize: '1.05rem',
+                height: 24,
+                fontSize: '0.75rem',
                 fontWeight: 600,
-                borderRadius: 1.5,
-                '& .MuiChip-label': { fontSize: '1.05rem', lineHeight: 1.4, py: 0.65, px: 1.25 },
-                '& .MuiChip-deleteIcon': { fontSize: '1.4rem' },
               },
             }}
             renderInput={(params) => (
               <TextField
                 {...params}
-                label="ลูกค้า"
-                placeholder={selectedClients.length === 0 ? 'ทุกลูกค้าในกลุ่ม' : ''}
+                size="small"
+                placeholder={selectedClients.length === 0 ? 'ลูกค้าทั้งหมด' : ''}
+                InputProps={{
+                  ...params.InputProps,
+                  startAdornment: (
+                    <>
+                      <Apartment sx={{ color: 'text.secondary', fontSize: 18, mr: 0.5 }} />
+                      {params.InputProps.startAdornment}
+                    </>
+                  ),
+                }}
               />
             )}
           />
           <TextField
-            label="ค้นหา"
-            placeholder="ค้นหารหัสหรือชื่อ"
+            size="small"
+            placeholder="ค้นหา"
             value={search}
             onChange={(event) => setSearch(event.target.value)}
-            sx={searchFieldSx}
-          />
-        </Box>
-        <Box>
-          <Typography color="text.secondary" sx={{ mb: 1.5 }}>กลุ่มประเภท</Typography>
-          <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1.25 }}>
-            <Chip
-              label="ทั้งหมด"
-              variant={accountTypes.length === 0 ? 'filled' : 'outlined'}
-              color={accountTypes.length === 0 ? 'primary' : 'default'}
-              onClick={() => { setAccountTypes([]); setPage(1) }}
-              sx={quietChipSx}
-            />
-            {ACCOUNT_TYPES.map((value) => {
-              const selected = accountTypes.includes(value)
-              const color = accountTypeColor(value)
-              return (
-                <Chip
-                  key={value}
-                  label={accountTypeLabel(value)}
-                  onClick={() => {
-                    setAccountTypes((current) => selected ? current.filter((item) => item !== value) : [...current, value])
-                    setPage(1)
-                  }}
-                  sx={{
-                    ...quietChipSx,
-                    color: selected ? '#fff' : color,
-                    bgcolor: selected ? color : `${color}18`,
-                    border: 'none',
-                    '&:hover': { bgcolor: selected ? color : `${color}28` },
-                  }}
-                />
-              )
-            })}
-          </Box>
-        </Box>
-      </Paper>
-
-      <Paper elevation={0} sx={{ ...cardSx, p: 3, mb: 2, display: 'grid', gridTemplateColumns: { xs: '1fr', md: 'auto 1fr' }, gap: 3, alignItems: 'center' }}>
-        <Box>
-          <Typography color="text.secondary">เข้าใช้แพลตฟอร์ม</Typography>
-          <Typography sx={{ fontWeight: 700, fontSize: '4.25rem', lineHeight: 1, letterSpacing: '-0.04em', color: DEFAULT_PRIMARY.main, my: 1 }}>
-            {loading && !data ? '—' : Number(data?.kpis.page_views ?? 0).toLocaleString('en-US')}
-          </Typography>
-          <Typography sx={{ fontWeight: 700, color: ACTIVE_CLIENTS }}>
-            {loading && !data ? '—' : `${activeClients.toLocaleString('en-US')} จาก ${clientCount.toLocaleString('en-US')} ลูกค้าที่ใช้งาน`}
-          </Typography>
-        </Box>
-        <Box sx={{ height: 22, borderRadius: 999, bgcolor: 'grey.100', overflow: 'hidden', alignSelf: 'center' }}>
-          <Box
-            sx={{
-              width: `${activeShare}%`,
-              height: '100%',
-              borderRadius: 999,
-              background: 'linear-gradient(90deg, #fb7185 0%, #fbbf24 48%, #34d399 100%)',
+            sx={{ ...fieldSx, minWidth: 180, flex: '1 1 180px' }}
+            InputProps={{
+              startAdornment: <Search sx={{ color: 'text.secondary', fontSize: 18, mr: 0.75 }} />,
             }}
           />
+          </Box>
+        </Box>
+        <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1, alignItems: 'center' }}>
+          <Typography sx={{ color: 'text.secondary', fontWeight: 600, mr: 0.5 }}>กลุ่มประเภท</Typography>
+          <Chip
+            label="ทั้งหมด"
+            variant="outlined"
+            onClick={() => { setAccountTypes([]); setPage(1) }}
+            sx={{
+              ...quietChipSx,
+              bgcolor: '#fff',
+              borderColor: accountTypes.length === 0 ? FOREST : '#e2e8f0',
+              color: accountTypes.length === 0 ? FOREST : '#475569',
+            }}
+          />
+          {ACCOUNT_TYPES.map((value) => {
+            const selected = accountTypes.includes(value)
+            return (
+              <Chip
+                key={value}
+                label={accountTypeLabel(value)}
+                variant="outlined"
+                onClick={() => {
+                  setAccountTypes((current) => selected ? current.filter((item) => item !== value) : [...current, value])
+                  setPage(1)
+                }}
+                sx={{
+                  ...quietChipSx,
+                  bgcolor: '#fff',
+                  borderColor: selected ? FOREST : '#e2e8f0',
+                  color: selected ? FOREST : '#475569',
+                }}
+              />
+            )
+          })}
         </Box>
       </Paper>
-      <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: 'repeat(3, 1fr)' }, gap: 2, mb: 3 }}>
-        <MetricCard
-          label="ลูกค้าที่ใช้งาน"
-          value={data?.kpis.active_clients}
-          note={`จาก ${clientCount.toLocaleString('en-US')} ลูกค้าในกลุ่ม`}
-          color={ACTIVE_CLIENTS}
-          icon={<Business />}
-          loading={loading && !data}
-        />
-        <MetricCard
-          label="ผู้ใช้ไม่นับซ้ำ"
-          value={data?.kpis.unique_users}
-          note="ผู้ใช้ที่เข้าสู่ระบบ"
-          color={DEFAULT_SECONDARY}
-          icon={<Groups />}
-          loading={loading && !data}
-        />
-        <MetricCard
-          label="เข้าใช้แพลตฟอร์ม"
-          value={data?.kpis.page_views}
-          note="รวมทุกหน้าของลูกค้าในกลุ่ม"
-          color={DEFAULT_PRIMARY.main}
-          icon={<Visibility />}
-          loading={loading && !data}
-        />
+
+      <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: 'repeat(3, 1fr)' }, gap: 2, mb: 2.5 }}>
+        <Paper elevation={0} sx={{ p: 2.5, borderRadius: 3, bgcolor: FOREST, color: '#fff', display: 'flex', justifyContent: 'space-between', gap: 2, minHeight: 148 }}>
+          <Box>
+            <Typography sx={{ fontWeight: 600, opacity: 0.9 }}>เข้าใช้แพลตฟอร์ม</Typography>
+            <Typography sx={{ fontWeight: 700, fontSize: '2.5rem', lineHeight: 1.1, my: 1 }}>
+              {loading && !data ? '—' : Number(data?.kpis.page_views ?? 0).toLocaleString('en-US')}
+              <Box component="span" sx={{ fontSize: '1rem', fontWeight: 600, ml: 0.75 }}>ครั้ง</Box>
+            </Typography>
+            <Typography sx={{ fontSize: '0.8125rem', opacity: 0.85 }}>รวมทุกหน้าของลูกค้าในกลุ่ม</Typography>
+          </Box>
+          <EyeMark />
+        </Paper>
+        <Paper elevation={0} sx={{ p: 2.5, borderRadius: 3, border: '1px solid #e6eee9', display: 'flex', justifyContent: 'space-between', gap: 2 }}>
+          <Box>
+            <Typography sx={{ fontWeight: 700, color: FOREST }}>ลูกค้าที่ใช้งาน</Typography>
+            <Typography sx={{ fontWeight: 700, fontSize: '2.5rem', lineHeight: 1.1, my: 1, color: '#0f172a' }}>
+              {loading && !data ? '—' : activeClients.toLocaleString('en-US')}
+              <Box component="span" sx={{ fontSize: '1rem', fontWeight: 600, color: 'text.secondary', ml: 0.75 }}>
+                จาก {clientCount.toLocaleString('en-US')} ลูกค้า
+              </Box>
+            </Typography>
+            <Typography sx={{ fontSize: '0.8125rem', color: 'text.secondary' }}>
+              คิดเป็น {shareLabel(activeClients, clientCount)} ของลูกค้าในกลุ่ม
+            </Typography>
+          </Box>
+          <DotField />
+        </Paper>
+        <Paper elevation={0} sx={{ p: 2.5, borderRadius: 3, border: '1px solid #e6eee9', display: 'flex', justifyContent: 'space-between', gap: 2 }}>
+          <Box>
+            <Typography sx={{ fontWeight: 700, color: FOREST }}>ผู้ใช้ไม่นับซ้ำ</Typography>
+            <Typography sx={{ fontWeight: 700, fontSize: '2.5rem', lineHeight: 1.1, my: 1, color: '#0f172a' }}>
+              {loading && !data ? '—' : Number(data?.kpis.unique_users ?? 0).toLocaleString('en-US')}
+              <Box component="span" sx={{ fontSize: '1rem', fontWeight: 600, color: 'text.secondary', ml: 0.75 }}>คน</Box>
+            </Typography>
+            <Typography sx={{ fontSize: '0.8125rem', color: 'text.secondary' }}>ผู้ใช้ที่เข้าสู่ระบบ</Typography>
+          </Box>
+          <Box sx={{ width: 56, height: 56, borderRadius: '50%', bgcolor: '#f3f6f4', display: 'grid', placeItems: 'center', alignSelf: 'center', flexShrink: 0 }}>
+            <PersonOutline sx={{ color: '#94a3b8', fontSize: 30 }} />
+          </Box>
+        </Paper>
       </Box>
 
-      <Paper elevation={0} sx={{ ...cardSx, p: 2.5, mb: 3, width: '100%' }}>
-        <Typography variant="h6" sx={{ mb: 1 }}>การใช้งานรายวัน</Typography>
+      <Paper elevation={0} sx={{ p: 2.5, mb: 2.5, width: '100%', borderRadius: 3, border: '1px solid #e6eee9' }}>
+        <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 1 }}>
+          <Typography variant="h6" sx={{ color: FOREST }}>การใช้งานรายวัน</Typography>
+          <Typography sx={{ color: 'text.secondary', fontSize: '0.8125rem' }}>{presetLabel(preset, range.from, range.to)}</Typography>
+        </Box>
         {loading && !data ? <CircularProgress size={28} /> : data?.series.length ? <UsageChart series={data.series} /> : <Alert severity="info">ไม่มีข้อมูลในช่วงนี้</Alert>}
       </Paper>
 
@@ -435,6 +477,34 @@ export default function AnalyticsPage() {
           }}
         />
       </Paper>
+    </Box>
+  )
+}
+
+function EyeMark() {
+  return (
+    <Box component="svg" viewBox="0 0 140 80" sx={{ width: 132, height: 76, alignSelf: 'center', flexShrink: 0 }}>
+      <ellipse cx="70" cy="40" rx="52" ry="28" fill="none" stroke="#b7dccb" strokeWidth="3" />
+      <circle cx="70" cy="40" r="16" fill="none" stroke="#d5efe4" strokeWidth="3" />
+      <circle cx="70" cy="40" r="7" fill="#d5efe4" />
+    </Box>
+  )
+}
+
+function DotField() {
+  return (
+    <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(8, 6px)', gap: '7px', alignSelf: 'center', flexShrink: 0 }}>
+      {Array.from({ length: 40 }, (_, index) => (
+        <Box
+          key={index}
+          sx={{
+            width: 5,
+            height: 5,
+            borderRadius: '50%',
+            bgcolor: index === 10 ? FOREST : '#d7dfdb',
+          }}
+        />
+      ))}
     </Box>
   )
 }
