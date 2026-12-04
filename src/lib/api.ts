@@ -1,4 +1,4 @@
-import type { UsageClientDetail, UsageOverview, UsageUsersPage } from '@/types/analytics'
+import type { ClientStructure, UsageClientDetail, UsageOverview, UsageUsersPage } from '@/types/analytics'
 
 async function readJson<T>(response: Response): Promise<T> {
   const body = await response.json().catch(() => ({}))
@@ -16,6 +16,11 @@ export async function getUsageOverview(query: URLSearchParams): Promise<UsageOve
 
 export async function getUsageClient(organizationId: string, query: URLSearchParams): Promise<UsageClientDetail> {
   const response = await fetch(`/api/analytics/clients/${encodeURIComponent(organizationId)}?${query.toString()}`)
+  return readJson(response)
+}
+
+export async function getUsageStructure(organizationId: string): Promise<ClientStructure> {
+  const response = await fetch(`/api/analytics/clients/${encodeURIComponent(organizationId)}/structure`)
   return readJson(response)
 }
 

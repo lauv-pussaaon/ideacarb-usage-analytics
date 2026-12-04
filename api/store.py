@@ -675,3 +675,79 @@ def client_users(conn, organization_id: str, start: date, end: date, page: int, 
             for row in rows
         ],
     }
+
+
+def client_structure(conn, organization_id: str) -> dict | None:
+    exists = conn.execute(
+        "SELECT 1 FROM clients WHERE organization_id = %s",
+        (organization_id,),
+    ).fetchone()
+    if not exists:
+        return None
+    reports = conn.execute(
+        """
+        SELECT
+          report_id::text,
+          year,
+          name,
+          status,
+          business_unit_id::text,
+          business_unit_name,
+          synced_at
+        FROM client_reports
+        WHERE organization_id = %s
+        ORDER BY year DESC, name
+        """,
+        (organization_id,),
+    ).fetchall()
+    scopes = conn.execute(
+        """
+        SELECT report_id::text, scope, tco2e
+        FROM client_scope_totals
+        WHERE organization_id = %s
+        ORDER BY scope
+        """,
+        (organization_id,),
+    ).fetchall()
+    units = conn.execute(
+        """
+        SELECT unit_id::text, name, code, parent_unit_id::text, is_active
+        FROM client_business_units
+        WHERE organization_id = %s
+        ORDER BY name
+        """,
+        (organization_id,),
+    ).fetchall()
+    synced_at = max((row["synced_at"] for row in reports), default=None)
+    return {
+        "synced_at": synced_at.isoformat() if synced_at else None,
+        "reports": [
+            {
+                "report_id": row["report_id"],
+                "year": int(row["year"]),
+                "name": row["name"],
+                "status": row["status"],
+                "business_unit_id": row["business_unit_id"],
+                "business_unit_name": row["business_unit_name"],
+            }
+            for row in reports
+        ],
+        "scopes": [
+            {
+                "report_id": row["report_id"],
+                "scope": int(row["scope"]),
+                "tco2e": float(row["tco2e"]),
+            }
+            for row in scopes
+        ],
+        "units": [
+            {
+                "unit_id": row["unit_id"],
+                "name": row["name"],
+                "code": row["code"],
+                "parent_unit_id": row["parent_unit_id"],
+                "is_active": bool(row["is_active"]),
+            }
+            for row in units
+        ],
+    }

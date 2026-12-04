@@ -16,6 +16,7 @@ from store import (
     ACCOUNT_TYPES,
     client_detail,
     client_export,
+    client_structure,
     client_users,
     overview,
     overview_export,
@@ -217,6 +218,16 @@ def get_client(
     start, end = date_range(from_, to)
     with connect() as conn:
         payload = client_detail(conn, organization_id, start, end)
+    if not payload:
+        raise HTTPException(status_code=404, detail="unknown client")
+    return payload
+
+
+@app.get("/v1/usage/clients/{organization_id}/structure")
+def get_client_structure(organization_id: str, _: None = Depends(require_secret)) -> dict:
+    parse_uuid(organization_id)
+    with connect() as conn:
+        payload = client_structure(conn, organization_id)
     if not payload:
         raise HTTPException(status_code=404, detail="unknown client")
     return payload

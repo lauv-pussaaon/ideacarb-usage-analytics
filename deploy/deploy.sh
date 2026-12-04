@@ -28,7 +28,7 @@ Modes:
             write nginx, and run certbot
   update    fetch origin master, keep DATABASE_URL / AUTH_SECRET /
             ANALYTICS_API_SECRET, rebuild, reload only these two PM2
-            processes, refresh nginx
+            processes, refresh nginx, and install the daily structure sync
   teardown  Delete only these two PM2 processes and the nginx site.
             The database and certificate stay unless the flags below are set.
 
@@ -360,9 +360,49 @@ configure_domain() {
   fi
 }
 
+STRUCTURE_CRON_BEGIN="# BEGIN ideacarb-usage-structure"
+STRUCTURE_CRON_END="# END ideacarb-usage-structure"
+
+structure_cron_without_block() {
+  crontab -l 2>/dev/null | awk -v begin="$STRUCTURE_CRON_BEGIN" -v end="$STRUCTURE_CRON_END" '
+    $0 == begin { skip = 1; next }
+    $0 == end { skip = 0; next }
+    !skip { print }
+  ' || true
+}
+
+install_structure_cron() {
+  local script="${ROOT}/scripts/sync-client-structure.sh"
+  local tmp
+  tmp="$(mktemp)"
+  {
+    structure_cron_without_block
+    echo "$STRUCTURE_CRON_BEGIN"
+    echo "CRON_TZ=Asia/Bangkok"
+    echo "15 2 * * * ${script}"
+    echo "$STRUCTURE_CRON_END"
+  } > "$tmp"
+  crontab "$tmp"
+  rm -f "$tmp"
+  echo "==> Installed daily structure sync at 02:15 Asia/Bangkok"
+}
+
+remove_structure_cron() {
+  local tmp
+  tmp="$(mktemp)"
+  structure_cron_without_block > "$tmp"
+  if [[ -s "$tmp" ]]; then
+    crontab "$tmp"
+  else
+    crontab -r 2>/dev/null || true
+  fi
+  rm -f "$tmp"
+}
+
 teardown_app() {
   require_cmd pm2
   require_cmd sudo
+  remove_structure_cron
   if pm2_daemon_up; then
     pm2 delete "$PM2_WEB" >/dev/null 2>&1 || true
     pm2 delete "$PM2_API" >/dev/null 2>&1 || true
@@ -515,6 +555,7 @@ install_api
 install_web
 start_pm2
 configure_domain "$DOMAIN" "$PORT" "$FORCE"
+install_structure_cron
 
 echo
 echo "Deploy completed: ${APP_URL} (PM2: ${PM2_WEB}, ${PM2_API})"

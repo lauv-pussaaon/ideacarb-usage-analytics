@@ -16,7 +16,7 @@ import {
   ToggleButtonGroup,
   Typography,
 } from '@mui/material'
-import { Apartment, CalendarMonth, FileDownload, PersonOutline, Search } from '@mui/icons-material'
+import { Apartment, CalendarMonth, FileDownload, PersonOutline, Search, Visibility } from '@mui/icons-material'
 import { DataGrid, type GridColDef, type GridPaginationModel, type GridSortModel } from '@mui/x-data-grid'
 import { getUsageOverview } from '@/lib/api'
 import { downloadAnalyticsExport } from '@/lib/download'
@@ -175,7 +175,27 @@ export default function AnalyticsPage() {
       sortable: false,
       renderCell: (params) => <Sparkline values={params.row.sparkline ?? []} />,
     },
-  ], [])
+    {
+      field: 'detail',
+      headerName: '',
+      flex: 0.7,
+      minWidth: 170,
+      sortable: false,
+      renderCell: (params) => (
+        <Button
+          size="small"
+          startIcon={<Visibility />}
+          onClick={(event) => {
+            event.stopPropagation()
+            router.push(`/clients/${params.row.organization_id}?from=${range.from}&to=${range.to}`)
+          }}
+          sx={{ color: FOREST, fontWeight: 700 }}
+        >
+          ดูเพิ่มเติม
+        </Button>
+      ),
+    },
+  ], [range.from, range.to, router])
 
   const selectedClients = (data?.directory ?? []).filter((entry) => organizationIds.includes(entry.organization_id))
   const clientCount = data?.kpis.client_count ?? 0

@@ -45,3 +45,15 @@ export function accountTypeColor(value: string): string {
 export function tenantRoleLabel(value: string): string {
   return TENANT_ROLE_LABELS[value] ?? value
 }
+
+const REPORT_STATUS_LABELS: Record<string, string> = {
+  draft: 'ฉบับร่าง',
+  submitted: 'รอทวนสอบ',
+  approved: 'รับรองแล้ว',
+  rejected: 'ให้แก้ไข',
+  pending: 'รอดำเนินการ',
+}
+
+export function reportStatusLabel(value: string): string {
+  return REPORT_STATUS_LABELS[value] ?? value
+}

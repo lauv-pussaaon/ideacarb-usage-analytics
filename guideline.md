@@ -8,7 +8,7 @@ A view is stored when the browser is signed in and `organization_id` matches a `
 
 Keep: organization id, instance code, user id, display name, tenant role, page, session id, and the Bangkok day. Do not store IP, user agent, screen, language, or referrer.
 
-Unique users are `COUNT DISTINCT user_id` over the selected range. The sparkline is the last 7 days ending on the filter end date. Filters apply to every number, including the chart. The client picker groups clients by whether they have page views in the selected range, highest traffic first. The overview is a top bar, a filter card, three metric cards, and a daily area chart, with the client table still below the chart. The dashboard Excel file has two sheets for the selected range. Clients are highest page views first. The user sheet lists every page that user opened in that range, highest page views first.
+Unique users are `COUNT DISTINCT user_id` over the selected range. The sparkline is the last 7 days ending on the filter end date. Filters apply to every number, including the chart. The client picker groups clients by whether they have page views in the selected range, highest traffic first. The overview is a top bar, a filter card, three metric cards, and a daily area chart, with the client table still below the chart. Each client row has a ดูเพิ่มเติม button that opens that client. The client page shows three snapshot cards before the user table: reports by year, tCO2e by scope 1–4 (all reports, or one report), and the business-unit tree. Those cards follow the latest sync, not the selected usage dates. The dashboard Excel file has two sheets for the selected range. Clients are highest page views first. The user sheet lists every page that user opened in that range, highest page views first.
 
 Account types: annual_member, trial, demo, internal, employee, project.
 
@@ -21,3 +21,5 @@ Public host `https://analytics.ideacarb.com`. The signed-in shell is a top bar o
 Staff login is `STAFF_USERNAME` / `STAFF_PASSWORD` in gitignored `deploy/deploy.env`. Local `.env.local` points `DATABASE_URL` at the fleet Postgres host. The Next app and API still run on this machine.
 
 Historical signed-in page views are copied from Supabase `app_usage_tracking` with `scripts/import-supabase-usage.py`. That copy keeps user id, role, page, session, and the Bangkok day. It does not keep a display name, and it does not read the anlt snapshot database.
+
+`scripts/sync-client-structure.sh` is the one-time collect and the daily job. It runs on the fleet host, reads each `ideacarb_<code>` database as `postgres`, and replaces that client's reports, scope totals, and business units in `ideacarb_usage`. It does not copy user ids or emission line detail. `./deploy/deploy.sh new` and `update` install a crontab for 02:15 Asia/Bangkok. `teardown` removes that crontab.

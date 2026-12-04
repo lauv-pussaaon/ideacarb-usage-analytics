@@ -6,15 +6,16 @@ import { Alert, Box, Button, Chip, CircularProgress, Paper, Typography } from '@
 import { DataGrid, type GridColDef, type GridPaginationModel } from '@mui/x-data-grid'
 import Link from 'next/link'
 import { ArrowBack, FileDownload, Groups, Timeline, Visibility } from '@mui/icons-material'
+import ClientStructureCards from '@/components/ClientStructure'
 import UsageChart from '@/components/UsageChart'
 import MetricCard from '@/components/MetricCard'
-import { getUsageClient, getUsageUsers } from '@/lib/api'
+import { getUsageClient, getUsageStructure, getUsageUsers } from '@/lib/api'
 import { downloadAnalyticsExport } from '@/lib/download'
 import { formatDateTime } from '@/lib/datetime'
 import { accountTypeColor, accountTypeLabel, tenantRoleLabel } from '@/lib/labels'
 import { backButtonSx, cardSx, codeBadgeSx, dataGridPaperSx, dataGridProps, dataGridSx, pageShellSx, pageTitleSx } from '@/lib/ui'
 import { DEFAULT_PRIMARY, DEFAULT_SECONDARY, SESSIONS } from '@/theme/tokens'
-import type { UsageClientDetail, UsageUsersPage } from '@/types/analytics'
+import type { ClientStructure, UsageClientDetail, UsageUsersPage } from '@/types/analytics'
 
 function defaultRange() {
   const end = new Date()
@@ -36,12 +37,17 @@ export default function AnalyticsClientPage() {
   const from = searchParams.get('from') || fallback.from
   const to = searchParams.get('to') || fallback.to
   const [detail, setDetail] = useState<UsageClientDetail | null>(null)
+  const [structure, setStructure] = useState<ClientStructure | null>(null)
   const [users, setUsers] = useState<UsageUsersPage | null>(null)
   const [page, setPage] = useState(1)
   const [loading, setLoading] = useState(true)
   const [exporting, setExporting] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [missing, setMissing] = useState(false)
+
+  useEffect(() => {
+    setStructure(null)
+  }, [organizationId])
 
   useEffect(() => {
     if (!organizationId) return
@@ -51,11 +57,13 @@ export default function AnalyticsClientPage() {
     Promise.all([
       getUsageClient(organizationId, new URLSearchParams({ from, to })),
       getUsageUsers(organizationId, new URLSearchParams({ from, to, page: String(page), page_size: '25' })),
+      getUsageStructure(organizationId),
     ])
-      .then(([client, userPage]) => {
+      .then(([client, userPage, snapshot]) => {
         if (cancelled) return
         setDetail(client)
         setUsers(userPage)
+        setStructure(snapshot)
         setError(null)
       })
       .catch((err: Error) => {
@@ -179,6 +187,7 @@ export default function AnalyticsClientPage() {
               </Box>
             </Paper>
           </Box>
+          <ClientStructureCards structure={structure} loading={loading && !structure} />
           <Paper elevation={0} sx={dataGridPaperSx}>
             <DataGrid
               {...dataGridProps}

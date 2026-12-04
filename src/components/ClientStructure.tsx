@@ -1,0 +1,189 @@
+'use client'
+
+import { useMemo, useState, type ReactNode } from 'react'
+import { Box, CircularProgress, MenuItem, Paper, Select, Table, TableBody, TableCell, TableHead, TableRow, Typography } from '@mui/material'
+import { Description } from '@mui/icons-material'
+import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
+import { reportStatusLabel } from '@/lib/labels'
+import { cardSx } from '@/lib/ui'
+import { FOREST } from '@/theme/tokens'
+import { formatDateTime } from '@/lib/datetime'
+import type { ClientBusinessUnit, ClientScopeTotal, ClientStructure } from '@/types/analytics'
+
+const SCOPES = [1, 2, 3, 4] as const
+
+function formatTonnes(value: number): string {
+  return value.toLocaleString('en-US', { maximumFractionDigits: 2 })
+}
+
+function scopeBars(scopes: ClientScopeTotal[], reportId: string) {
+  const totals = new Map<number, number>()
+  for (const row of scopes) {
+    if (reportId && row.report_id !== reportId) continue
+    if (!SCOPES.includes(row.scope as (typeof SCOPES)[number])) continue
+    totals.set(row.scope, (totals.get(row.scope) ?? 0) + row.tco2e)
+  }
+  return SCOPES.map((scope) => ({
+    scope: `Scope ${scope}`,
+    tco2e: totals.get(scope) ?? 0,
+  }))
+}
+
+type UnitNode = ClientBusinessUnit & { children: UnitNode[] }
+
+function parentChainLoops(nodes: Map<string, UnitNode>, unitId: string, parentId: string): boolean {
+  const seen = new Set<string>([unitId])
+  let current: string | null | undefined = parentId
+  while (current) {
+    if (seen.has(current)) return true
+    seen.add(current)
+    current = nodes.get(current)?.parent_unit_id
+  }
+  return false
+}
+
+function unitTree(units: ClientBusinessUnit[]): UnitNode[] {
+  const nodes = new Map<string, UnitNode>(units.map((unit) => [unit.unit_id, { ...unit, children: [] }]))
+  const roots: UnitNode[] = []
+  for (const node of nodes.values()) {
+    const parent = node.parent_unit_id ? nodes.get(node.parent_unit_id) : undefined
+    if (parent && parent.unit_id !== node.unit_id && !parentChainLoops(nodes, node.unit_id, parent.unit_id)) {
+      parent.children.push(node)
+    } else {
+      roots.push(node)
+    }
+  }
+  const sortNodes = (list: UnitNode[]) => {
+    list.sort((a, b) => a.name.localeCompare(b.name, 'th'))
+    list.forEach((item) => sortNodes(item.children))
+  }
+  sortNodes(roots)
+  return roots
+}
+
+function UnitBranch({ node, depth }: { node: UnitNode; depth: number }) {
+  return (
+    <Box>
+      <Typography
+        variant="body2"
+        sx={{ pl: depth * 2.5, py: 0.4, color: node.is_active ? 'text.primary' : 'text.disabled' }}
+      >
+        {node.name}
+      </Typography>
+      {node.children.map((child) => (
+        <UnitBranch key={child.unit_id} node={child} depth={depth + 1} />
+      ))}
+    </Box>
+  )
+}
+
+function CardShell({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <Paper elevation={0} sx={{ ...cardSx, p: 2.5, minWidth: 0 }}>
+      <Typography variant="h6" sx={{ mb: 1.5 }}>{title}</Typography>
+      {children}
+    </Paper>
+  )
+}
+
+function EmptyNote({ text }: { text: string }) {
+  return <Typography variant="body2" color="text.secondary">{text}</Typography>
+}
+
+export default function ClientStructureCards({
+  structure,
+  loading,
+}: {
+  structure: ClientStructure | null
+  loading: boolean
+}) {
+  const [reportId, setReportId] = useState('')
+  const reports = structure?.reports ?? []
+  const bars = useMemo(() => scopeBars(structure?.scopes ?? [], reportId), [structure, reportId])
+  const tree = useMemo(() => unitTree(structure?.units ?? []), [structure])
+  const waiting = loading && !structure
+
+  return (
+    <Box sx={{ mb: 3 }}>
+      {structure?.synced_at && (
+        <Typography variant="body2" color="text.secondary" sx={{ mb: 1.5 }}>
+          {`ข้อมูลรายงานอัปเดต ${formatDateTime(structure.synced_at)}`}
+        </Typography>
+      )}
+      <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', lg: 'repeat(3, minmax(0, 1fr))' }, gap: 2, alignItems: 'start' }}>
+        <CardShell title="รายงานตามปี">
+          {waiting ? <CircularProgress size={28} /> : reports.length === 0 ? <EmptyNote text="ยังไม่มีรายงาน" /> : (
+            <Box sx={{ maxHeight: 360, overflow: 'auto' }}>
+              <Table size="small">
+                <TableHead>
+                  <TableRow>
+                    <TableCell>ปี</TableCell>
+                    <TableCell>รายงาน</TableCell>
+                    <TableCell>หน่วยงาน</TableCell>
+                    <TableCell>สถานะ</TableCell>
+                  </TableRow>
+                </TableHead>
+                <TableBody>
+                  {reports.map((report) => (
+                    <TableRow key={report.report_id}>
+                      <TableCell>{report.year}</TableCell>
+                      <TableCell>
+                        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                          <Description fontSize="small" sx={{ color: FOREST, flexShrink: 0 }} />
+                          <Typography variant="body2">{report.name}</Typography>
+                        </Box>
+                      </TableCell>
+                      <TableCell>{report.business_unit_name}</TableCell>
+                      <TableCell>{reportStatusLabel(report.status)}</TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </Box>
+          )}
+        </CardShell>
+        <CardShell title="การปล่อยก๊าซตาม Scope">
+          {waiting ? <CircularProgress size={28} /> : reports.length === 0 && (structure?.scopes.length ?? 0) === 0 ? <EmptyNote text="ยังไม่มีข้อมูลการปล่อยก๊าซ" /> : (
+            <>
+              <Select
+                size="small"
+                value={reportId}
+                onChange={(event) => setReportId(event.target.value)}
+                displayEmpty
+                fullWidth
+                sx={{ mb: 2 }}
+              >
+                <MenuItem value="">รายงานทั้งหมด</MenuItem>
+                {reports.map((report) => (
+                  <MenuItem key={report.report_id} value={report.report_id}>
+                    {`${report.year} ${report.name}`}
+                  </MenuItem>
+                ))}
+              </Select>
+              <Box sx={{ width: '100%', height: 240 }}>
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart data={bars} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
+                    <CartesianGrid strokeDasharray="3 3" vertical={false} />
+                    <XAxis dataKey="scope" tick={{ fontSize: 14 }} />
+                    <YAxis tick={{ fontSize: 14 }} width={48} />
+                    <Tooltip formatter={(value) => [`${formatTonnes(Number(value))} tCO2e`, 'การปล่อยก๊าซ']} />
+                    <Bar dataKey="tco2e" fill={FOREST} radius={[6, 6, 0, 0]} />
+                  </BarChart>
+                </ResponsiveContainer>
+              </Box>
+            </>
+          )}
+        </CardShell>
+        <CardShell title="โครงสร้างหน่วยงาน">
+          {waiting ? <CircularProgress size={28} /> : tree.length === 0 ? <EmptyNote text="ยังไม่มีหน่วยงาน" /> : (
+            <Box sx={{ maxHeight: 360, overflow: 'auto' }}>
+              {tree.map((node) => (
+                <UnitBranch key={node.unit_id} node={node} depth={0} />
+              ))}
+            </Box>
+          )}
+        </CardShell>
+      </Box>
+    </Box>
+  )
+}

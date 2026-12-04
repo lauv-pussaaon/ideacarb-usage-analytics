@@ -100,3 +100,33 @@ export interface UsageOverviewExport {
 export interface UsageClientExport extends UsageClientDetail {
   users: UsageUserRow[]
 }
+
+export interface ClientReportRow {
+  report_id: string
+  year: number
+  name: string
+  status: string
+  business_unit_id: string
+  business_unit_name: string
+}
+
+export interface ClientScopeTotal {
+  report_id: string
+  scope: number
+  tco2e: number
+}
+
+export interface ClientBusinessUnit {
+  unit_id: string
+  name: string
+  code: string | null
+  parent_unit_id: string | null
+  is_active: boolean
+}
+
+export interface ClientStructure {
+  synced_at: string | null
+  reports: ClientReportRow[]
+  scopes: ClientScopeTotal[]
+  units: ClientBusinessUnit[]
+}

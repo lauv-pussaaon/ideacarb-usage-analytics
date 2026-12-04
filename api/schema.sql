@@ -65,3 +65,33 @@ CREATE INDEX IF NOT EXISTS idx_usage_daily_user_org_day
   ON usage_daily_user (organization_id, day);
 CREATE INDEX IF NOT EXISTS idx_usage_daily_page_org_day
   ON usage_daily_page (organization_id, day);
+
+CREATE TABLE IF NOT EXISTS client_reports (
+  organization_id UUID NOT NULL REFERENCES clients (organization_id) ON DELETE CASCADE,
+  report_id UUID NOT NULL,
+  year INTEGER NOT NULL,
+  name TEXT NOT NULL,
+  status TEXT NOT NULL,
+  business_unit_id UUID NOT NULL,
+  business_unit_name TEXT NOT NULL,
+  synced_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  PRIMARY KEY (organization_id, report_id)
+);
+
+CREATE TABLE IF NOT EXISTS client_scope_totals (
+  organization_id UUID NOT NULL REFERENCES clients (organization_id) ON DELETE CASCADE,
+  report_id UUID NOT NULL,
+  scope INTEGER NOT NULL,
+  tco2e NUMERIC NOT NULL,
+  PRIMARY KEY (organization_id, report_id, scope)
+);
+
+CREATE TABLE IF NOT EXISTS client_business_units (
+  organization_id UUID NOT NULL REFERENCES clients (organization_id) ON DELETE CASCADE,
+  unit_id UUID NOT NULL,
+  name TEXT NOT NULL,
+  code TEXT,
+  parent_unit_id UUID,
+  is_active BOOLEAN NOT NULL DEFAULT TRUE,
+  PRIMARY KEY (organization_id, unit_id)
+);
