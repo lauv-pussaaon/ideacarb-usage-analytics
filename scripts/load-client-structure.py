@@ -81,11 +81,28 @@ def units(rows: object) -> list[tuple]:
     return loaded
 
 
+def counts(raw: object) -> tuple[int, int, int]:
+    if not isinstance(raw, dict):
+        return 0, 0, 0
+
+    def number(key: str) -> int:
+        try:
+            value = int(raw.get(key) or 0)
+        except (TypeError, ValueError):
+            return 0
+        return max(value, 0)
+
+    emissions = number("emissions")
+    with_data = min(number("emissions_with_data"), emissions)
+    return number("reports"), emissions, with_data
+
+
 def replace(conn, organization_id: str, payload: dict) -> None:
     synced_at = datetime.now(timezone.utc)
     report_rows = reports(payload.get("reports"))
     scope_rows = scopes(payload.get("scopes"))
     unit_rows = units(payload.get("units"))
+    report_count, emission_count, emission_with_data_count = counts(payload.get("counts"))
     known_units = {row[0] for row in unit_rows}
     unit_rows = [
         (unit_id, name, code, parent if parent in known_units else None, active)
@@ -95,6 +112,15 @@ def replace(conn, organization_id: str, payload: dict) -> None:
         conn.execute("DELETE FROM client_scope_totals WHERE organization_id = %s", (organization_id,))
         conn.execute("DELETE FROM client_reports WHERE organization_id = %s", (organization_id,))
         conn.execute("DELETE FROM client_business_units WHERE organization_id = %s", (organization_id,))
+        conn.execute("DELETE FROM client_structure_counts WHERE organization_id = %s", (organization_id,))
+        conn.execute(
+            """
+            INSERT INTO client_structure_counts (
+              organization_id, report_count, emission_count, emission_with_data_count, synced_at
+            ) VALUES (%s, %s, %s, %s, %s)
+            """,
+            (organization_id, report_count, emission_count, emission_with_data_count, synced_at),
+        )
         with conn.cursor() as cur:
             if unit_rows:
                 cur.executemany(

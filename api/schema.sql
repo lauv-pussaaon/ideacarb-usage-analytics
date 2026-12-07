@@ -95,3 +95,11 @@ CREATE TABLE IF NOT EXISTS client_business_units (
   is_active BOOLEAN NOT NULL DEFAULT TRUE,
   PRIMARY KEY (organization_id, unit_id)
 );
+
+CREATE TABLE IF NOT EXISTS client_structure_counts (
+  organization_id UUID PRIMARY KEY REFERENCES clients (organization_id) ON DELETE CASCADE,
+  report_count INTEGER NOT NULL,
+  emission_count INTEGER NOT NULL,
+  emission_with_data_count INTEGER NOT NULL,
+  synced_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);

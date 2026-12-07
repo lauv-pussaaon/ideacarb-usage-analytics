@@ -66,12 +66,15 @@ SELECT json_build_object(
   ), '[]'::json),
   'scopes', COALESCE((
     SELECT json_agg(json_build_object(
-      'report_id', annual_report_id,
+      'report_id', report_id,
       'scope', scope,
-      'tco2e', SUM(co2_equivalent)::text
+      'tco2e', tco2e
     ))
-    FROM annual_emissions
-    GROUP BY annual_report_id, scope
+    FROM (
+      SELECT annual_report_id AS report_id, scope, SUM(co2_equivalent)::text AS tco2e
+      FROM annual_emissions
+      GROUP BY annual_report_id, scope
+    ) totals
   ), '[]'::json),
   'units', COALESCE((
     SELECT json_agg(json_build_object(
@@ -82,7 +85,19 @@ SELECT json_build_object(
       'is_active', COALESCE(is_active, true)
     ) ORDER BY name)
     FROM business_units
-  ), '[]'::json)
+  ), '[]'::json),
+  'counts', json_build_object(
+    'reports', (SELECT COUNT(*) FROM annual_reports),
+    'emissions', (SELECT COUNT(*) FROM annual_emissions),
+    'emissions_with_data', (
+      SELECT COUNT(*) FROM annual_emissions e
+      WHERE e.quantity > 0
+         OR EXISTS (
+           SELECT 1 FROM monthly_emissions_records m
+           WHERE m.annual_emission_id = e.id AND m.quantity > 0
+         )
+    )
+  )
 )::text;
 SQL
 )

@@ -124,8 +124,15 @@ export interface ClientBusinessUnit {
   is_active: boolean
 }
 
+export interface ClientStructureCounts {
+  reports: number
+  emissions: number
+  emissions_with_data: number
+}
+
 export interface ClientStructure {
   synced_at: string | null
+  counts: ClientStructureCounts
   reports: ClientReportRow[]
   scopes: ClientScopeTotal[]
   units: ClientBusinessUnit[]

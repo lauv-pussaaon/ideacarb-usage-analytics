@@ -718,9 +718,25 @@ def client_structure(conn, organization_id: str) -> dict | None:
         """,
         (organization_id,),
     ).fetchall()
-    synced_at = max((row["synced_at"] for row in reports), default=None)
+    counts = conn.execute(
+        """
+        SELECT report_count, emission_count, emission_with_data_count, synced_at
+        FROM client_structure_counts
+        WHERE organization_id = %s
+        """,
+        (organization_id,),
+    ).fetchone()
+    synced_at = max(
+        [row["synced_at"] for row in reports] + ([counts["synced_at"]] if counts else []),
+        default=None,
+    )
     return {
         "synced_at": synced_at.isoformat() if synced_at else None,
+        "counts": {
+            "reports": int(counts["report_count"]) if counts else 0,
+            "emissions": int(counts["emission_count"]) if counts else 0,
+            "emissions_with_data": int(counts["emission_with_data_count"]) if counts else 0,
+        },
         "reports": [
             {
                 "report_id": row["report_id"],

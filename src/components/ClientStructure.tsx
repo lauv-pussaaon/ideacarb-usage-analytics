@@ -90,6 +90,41 @@ function EmptyNote({ text }: { text: string }) {
   return <Typography variant="body2" color="text.secondary">{text}</Typography>
 }
 
+function CountCard({ label, value, waiting }: { label: string; value: number; waiting: boolean }) {
+  return (
+    <Paper elevation={0} sx={{ ...cardSx, p: 2.5, minWidth: 0 }}>
+      <Typography color="text.secondary">{label}</Typography>
+      <Typography sx={{ fontWeight: 700, fontSize: '2.25rem', lineHeight: 1.2, mt: 1, color: FOREST }}>
+        {waiting ? '—' : value.toLocaleString('en-US')}
+      </Typography>
+    </Paper>
+  )
+}
+
+function FillRing({ withData, total }: { withData: number; total: number }) {
+  const percent = total > 0 ? Math.round((withData / total) * 100) : 0
+  return (
+    <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
+      <Box sx={{ position: 'relative', width: 88, height: 88, flexShrink: 0 }}>
+        <CircularProgress
+          variant="determinate"
+          value={100}
+          size={88}
+          thickness={4}
+          sx={{ color: 'action.hover', position: 'absolute', left: 0, top: 0 }}
+        />
+        <CircularProgress variant="determinate" value={percent} size={88} thickness={4} sx={{ color: FOREST }} />
+        <Box sx={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center' }}>
+          <Typography sx={{ fontWeight: 700 }}>{`${percent}%`}</Typography>
+        </Box>
+      </Box>
+      <Typography variant="body2" color="text.secondary">
+        {`${withData.toLocaleString('en-US')} จาก ${total.toLocaleString('en-US')}`}
+      </Typography>
+    </Box>
+  )
+}
+
 export default function ClientStructureCards({
   structure,
   loading,
@@ -99,6 +134,7 @@ export default function ClientStructureCards({
 }) {
   const [reportId, setReportId] = useState('')
   const reports = structure?.reports ?? []
+  const counts = structure?.counts ?? { reports: 0, emissions: 0, emissions_with_data: 0 }
   const bars = useMemo(() => scopeBars(structure?.scopes ?? [], reportId), [structure, reportId])
   const tree = useMemo(() => unitTree(structure?.units ?? []), [structure])
   const waiting = loading && !structure
@@ -110,6 +146,16 @@ export default function ClientStructureCards({
           {`ข้อมูลรายงานอัปเดต ${formatDateTime(structure.synced_at)}`}
         </Typography>
       )}
+      <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: 'repeat(3, minmax(0, 1fr))' }, gap: 2, mb: 2 }}>
+        <CountCard label="รายงานทั้งหมด" value={counts.reports} waiting={waiting} />
+        <CountCard label="รายการปล่อยก๊าซ" value={counts.emissions} waiting={waiting} />
+        <Paper elevation={0} sx={{ ...cardSx, p: 2.5, minWidth: 0 }}>
+          <Typography color="text.secondary" sx={{ mb: 1.5 }}>รายการที่มีข้อมูล</Typography>
+          {waiting ? <CircularProgress size={28} /> : (
+            <FillRing withData={counts.emissions_with_data} total={counts.emissions} />
+          )}
+        </Paper>
+      </Box>
       <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', lg: 'repeat(3, minmax(0, 1fr))' }, gap: 2, alignItems: 'start' }}>
         <CardShell title="รายงานตามปี">
           {waiting ? <CircularProgress size={28} /> : reports.length === 0 ? <EmptyNote text="ยังไม่มีรายงาน" /> : (

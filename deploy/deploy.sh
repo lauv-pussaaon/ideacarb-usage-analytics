@@ -379,12 +379,12 @@ install_structure_cron() {
     structure_cron_without_block
     echo "$STRUCTURE_CRON_BEGIN"
     echo "CRON_TZ=Asia/Bangkok"
-    echo "15 2 * * * ${script}"
+    echo "0 22 * * * ${script}"
     echo "$STRUCTURE_CRON_END"
   } > "$tmp"
   crontab "$tmp"
   rm -f "$tmp"
-  echo "==> Installed daily structure sync at 02:15 Asia/Bangkok"
+  echo "==> Installed daily structure sync at 22:00 Asia/Bangkok"
 }
 
 remove_structure_cron() {
