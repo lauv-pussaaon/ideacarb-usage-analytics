@@ -1,16 +1,31 @@
 'use client'
 
 import { useMemo, useState, type ReactNode } from 'react'
-import { Box, CircularProgress, MenuItem, Paper, Select, Table, TableBody, TableCell, TableHead, TableRow, Typography } from '@mui/material'
+import { Box, CircularProgress, MenuItem, Pagination, Paper, Select, Table, TableBody, TableCell, TableHead, TableRow, Typography } from '@mui/material'
 import { Description } from '@mui/icons-material'
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
-import { reportStatusLabel } from '@/lib/labels'
+import { REPORT_STATUSES, reportStatusLabel } from '@/lib/labels'
 import { cardSx } from '@/lib/ui'
 import { FOREST } from '@/theme/tokens'
 import { formatDateTime } from '@/lib/datetime'
-import type { ClientBusinessUnit, ClientScopeTotal, ClientStructure } from '@/types/analytics'
+import type { ClientBusinessUnit, ClientReportRow, ClientScopeTotal, ClientStructure } from '@/types/analytics'
 
 const SCOPES = [1, 2, 3, 4] as const
+const REPORT_PAGE_SIZE = 5
+
+function reportPage(reports: ClientReportRow[], status: string, page: number) {
+  const filtered = status ? reports.filter((report) => report.status === status) : reports
+  const pageCount = Math.max(1, Math.ceil(filtered.length / REPORT_PAGE_SIZE))
+  const current = Math.min(page, pageCount)
+  const start = (current - 1) * REPORT_PAGE_SIZE
+  return {
+    rows: filtered.slice(start, start + REPORT_PAGE_SIZE),
+    total: filtered.length,
+    pageCount,
+    current,
+    start,
+  }
+}
 
 function formatTonnes(value: number): string {
   return value.toLocaleString('en-US', { maximumFractionDigits: 2 })
@@ -133,11 +148,22 @@ export default function ClientStructureCards({
   loading: boolean
 }) {
   const [reportId, setReportId] = useState('')
+  const [reportStatus, setReportStatus] = useState('')
+  const [reportPageIndex, setReportPageIndex] = useState(1)
   const reports = structure?.reports ?? []
   const counts = structure?.counts ?? { reports: 0, emissions: 0, emissions_with_data: 0 }
   const bars = useMemo(() => scopeBars(structure?.scopes ?? [], reportId), [structure, reportId])
   const tree = useMemo(() => unitTree(structure?.units ?? []), [structure])
+  const listed = useMemo(
+    () => reportPage(reports, reportStatus, reportPageIndex),
+    [reports, reportStatus, reportPageIndex],
+  )
   const waiting = loading && !structure
+  const known = new Set<string>(REPORT_STATUSES)
+  const statusOptions = [
+    ...REPORT_STATUSES.filter((status) => reports.some((report) => report.status === status)),
+    ...Array.from(new Set(reports.map((report) => report.status))).filter((status) => !known.has(status)),
+  ]
 
   return (
     <Box sx={{ mb: 3 }}>
@@ -156,36 +182,67 @@ export default function ClientStructureCards({
           )}
         </Paper>
       </Box>
-      <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', lg: 'repeat(3, minmax(0, 1fr))' }, gap: 2, alignItems: 'start' }}>
+      <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
         <CardShell title="รายงานตามปี">
           {waiting ? <CircularProgress size={28} /> : reports.length === 0 ? <EmptyNote text="ยังไม่มีรายงาน" /> : (
-            <Box sx={{ maxHeight: 360, overflow: 'auto' }}>
-              <Table size="small">
-                <TableHead>
-                  <TableRow>
-                    <TableCell>ปี</TableCell>
-                    <TableCell>รายงาน</TableCell>
-                    <TableCell>หน่วยงาน</TableCell>
-                    <TableCell>สถานะ</TableCell>
-                  </TableRow>
-                </TableHead>
-                <TableBody>
-                  {reports.map((report) => (
-                    <TableRow key={report.report_id}>
-                      <TableCell>{report.year}</TableCell>
-                      <TableCell>
-                        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                          <Description fontSize="small" sx={{ color: FOREST, flexShrink: 0 }} />
-                          <Typography variant="body2">{report.name}</Typography>
-                        </Box>
-                      </TableCell>
-                      <TableCell>{report.business_unit_name}</TableCell>
-                      <TableCell>{reportStatusLabel(report.status)}</TableCell>
+            <>
+              <Select
+                size="small"
+                value={reportStatus}
+                onChange={(event) => {
+                  setReportStatus(event.target.value)
+                  setReportPageIndex(1)
+                }}
+                displayEmpty
+                sx={{ mb: 2, minWidth: 220 }}
+              >
+                <MenuItem value="">ทุกสถานะ</MenuItem>
+                {statusOptions.map((status) => (
+                  <MenuItem key={status} value={status}>{reportStatusLabel(status)}</MenuItem>
+                ))}
+              </Select>
+              {listed.total === 0 ? <EmptyNote text="ไม่มีรายงานในสถานะนี้" /> : (
+                <Table size="small" sx={{ width: '100%' }}>
+                  <TableHead>
+                    <TableRow>
+                      <TableCell>ปี</TableCell>
+                      <TableCell>รายงาน</TableCell>
+                      <TableCell>หน่วยงาน</TableCell>
+                      <TableCell>สถานะ</TableCell>
+                      <TableCell>สร้างเมื่อ</TableCell>
                     </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </Box>
+                  </TableHead>
+                  <TableBody>
+                    {listed.rows.map((report) => (
+                      <TableRow key={report.report_id}>
+                        <TableCell>{report.year}</TableCell>
+                        <TableCell>
+                          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                            <Description fontSize="small" sx={{ color: FOREST, flexShrink: 0 }} />
+                            <Typography variant="body2">{report.name}</Typography>
+                          </Box>
+                        </TableCell>
+                        <TableCell>{report.business_unit_name}</TableCell>
+                        <TableCell>{reportStatusLabel(report.status)}</TableCell>
+                        <TableCell>{report.created_at ? formatDateTime(report.created_at) : '—'}</TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              )}
+              <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 2, mt: 2 }}>
+                <Typography variant="body2" color="text.secondary">
+                  {listed.total === 0 ? '0 รายงาน' : `แสดง ${listed.start + 1}–${listed.start + listed.rows.length} จาก ${listed.total}`}
+                </Typography>
+                <Pagination
+                  count={listed.pageCount}
+                  page={listed.current}
+                  onChange={(_event, next) => setReportPageIndex(next)}
+                  shape="rounded"
+                  color="primary"
+                />
+              </Box>
+            </>
           )}
         </CardShell>
         <CardShell title="การปล่อยก๊าซตาม Scope">
@@ -206,12 +263,12 @@ export default function ClientStructureCards({
                   </MenuItem>
                 ))}
               </Select>
-              <Box sx={{ width: '100%', height: 240 }}>
+              <Box sx={{ width: '100%', height: 360 }}>
                 <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={bars} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
+                  <BarChart data={bars} margin={{ top: 8, right: 16, left: 8, bottom: 0 }}>
                     <CartesianGrid strokeDasharray="3 3" vertical={false} />
                     <XAxis dataKey="scope" tick={{ fontSize: 14 }} />
-                    <YAxis tick={{ fontSize: 14 }} width={48} />
+                    <YAxis tick={{ fontSize: 14 }} width={72} />
                     <Tooltip formatter={(value) => [`${formatTonnes(Number(value))} tCO2e`, 'การปล่อยก๊าซ']} />
                     <Bar dataKey="tco2e" fill={FOREST} radius={[6, 6, 0, 0]} />
                   </BarChart>
@@ -222,11 +279,9 @@ export default function ClientStructureCards({
         </CardShell>
         <CardShell title="โครงสร้างหน่วยงาน">
           {waiting ? <CircularProgress size={28} /> : tree.length === 0 ? <EmptyNote text="ยังไม่มีหน่วยงาน" /> : (
-            <Box sx={{ maxHeight: 360, overflow: 'auto' }}>
-              {tree.map((node) => (
-                <UnitBranch key={node.unit_id} node={node} depth={0} />
-              ))}
-            </Box>
+            tree.map((node) => (
+              <UnitBranch key={node.unit_id} node={node} depth={0} />
+            ))
           )}
         </CardShell>
       </Box>

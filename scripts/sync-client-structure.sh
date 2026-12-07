@@ -59,8 +59,9 @@ SELECT json_build_object(
       'name', r.name,
       'status', COALESCE(r.status, 'draft'),
       'business_unit_id', r.business_unit_id,
-      'business_unit_name', bu.name
-    ) ORDER BY r.year DESC, r.name)
+      'business_unit_name', bu.name,
+      'created_at', r.created_at
+    ) ORDER BY r.created_at DESC NULLS LAST, r.name)
     FROM annual_reports r
     JOIN business_units bu ON bu.id = r.business_unit_id
   ), '[]'::json),

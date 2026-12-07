@@ -74,9 +74,12 @@ CREATE TABLE IF NOT EXISTS client_reports (
   status TEXT NOT NULL,
   business_unit_id UUID NOT NULL,
   business_unit_name TEXT NOT NULL,
+  created_at TIMESTAMPTZ,
   synced_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   PRIMARY KEY (organization_id, report_id)
 );
+
+ALTER TABLE client_reports ADD COLUMN IF NOT EXISTS created_at TIMESTAMPTZ;
 
 CREATE TABLE IF NOT EXISTS client_scope_totals (
   organization_id UUID NOT NULL REFERENCES clients (organization_id) ON DELETE CASCADE,

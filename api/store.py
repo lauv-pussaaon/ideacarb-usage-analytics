@@ -693,10 +693,11 @@ def client_structure(conn, organization_id: str) -> dict | None:
           status,
           business_unit_id::text,
           business_unit_name,
+          created_at,
           synced_at
         FROM client_reports
         WHERE organization_id = %s
-        ORDER BY year DESC, name
+        ORDER BY created_at DESC NULLS LAST, year DESC, name
         """,
         (organization_id,),
     ).fetchall()
@@ -745,6 +746,7 @@ def client_structure(conn, organization_id: str) -> dict | None:
                 "status": row["status"],
                 "business_unit_id": row["business_unit_id"],
                 "business_unit_name": row["business_unit_name"],
+                "created_at": row["created_at"].isoformat() if row["created_at"] else None,
             }
             for row in reports
         ],

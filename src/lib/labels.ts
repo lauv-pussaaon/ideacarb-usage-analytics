@@ -54,6 +54,8 @@ const REPORT_STATUS_LABELS: Record<string, string> = {
   pending: 'รอดำเนินการ',
 }
 
+export const REPORT_STATUSES = Object.keys(REPORT_STATUS_LABELS)
+
 export function reportStatusLabel(value: string): string {
   return REPORT_STATUS_LABELS[value] ?? value
 }

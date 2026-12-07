@@ -108,6 +108,7 @@ export interface ClientReportRow {
   status: string
   business_unit_id: string
   business_unit_name: string
+  created_at: string | null
 }
 
 export interface ClientScopeTotal {

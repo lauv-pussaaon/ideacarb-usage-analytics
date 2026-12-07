@@ -19,6 +19,15 @@ def as_uuid(value: object) -> str | None:
     return str(UUID(str(value)))
 
 
+def report_created(value: object) -> datetime | None:
+    if value is None or value == "":
+        return None
+    parsed = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+    if parsed.tzinfo is None:
+        parsed = parsed.replace(tzinfo=timezone.utc)
+    return parsed
+
+
 def reports(rows: object) -> list[tuple]:
     if not isinstance(rows, list):
         return []
@@ -35,6 +44,7 @@ def reports(rows: object) -> list[tuple]:
                     str(row.get("status") or "draft").strip() or "draft",
                     as_uuid(row.get("business_unit_id")),
                     str(row.get("business_unit_name") or "").strip(),
+                    report_created(row.get("created_at")),
                 )
             )
         except (KeyError, TypeError, ValueError):
@@ -136,8 +146,8 @@ def replace(conn, organization_id: str, payload: dict) -> None:
                     """
                     INSERT INTO client_reports (
                       organization_id, report_id, year, name, status,
-                      business_unit_id, business_unit_name, synced_at
-                    ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
+                      business_unit_id, business_unit_name, created_at, synced_at
+                    ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)
                     """,
                     [(organization_id, *row, synced_at) for row in report_rows],
                 )
