@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { safeNextPath } from '@/lib/overview-query'
 import { SESSION_COOKIE, staffSessionToken } from '@/lib/session'
 
 function redirect(request: NextRequest, pathname: string) {
@@ -14,7 +15,7 @@ export async function middleware(request: NextRequest) {
 
   if (pathname === '/login') {
     if (signedIn) {
-      return redirect(request, '/')
+      return redirect(request, safeNextPath(request.nextUrl.searchParams.get('next')))
     }
     return NextResponse.next()
   }
@@ -32,7 +33,8 @@ export async function middleware(request: NextRequest) {
   if (pathname.startsWith('/api/')) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   }
-  return redirect(request, '/login')
+  const next = `${pathname}${request.nextUrl.search}`
+  return redirect(request, `/login?next=${encodeURIComponent(next)}`)
 }
 
 export const config = {

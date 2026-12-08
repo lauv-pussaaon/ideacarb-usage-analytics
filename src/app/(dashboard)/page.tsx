@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import {
   Alert,
@@ -22,6 +22,7 @@ import { getUsageOverview } from '@/lib/api'
 import { downloadAnalyticsExport } from '@/lib/download'
 import { formatDateTime } from '@/lib/datetime'
 import { ACCOUNT_TYPES, accountTypeColor, accountTypeLabel } from '@/lib/labels'
+import { OVERVIEW_SORTS, overviewQueryString, readOverviewQuery } from '@/lib/overview-query'
 import { codeBadgeSx, dataGridPaperSx, dataGridProps, dataGridSx, pageShellSx, pageTitleSx, quietChipSx } from '@/lib/ui'
 import { FOREST } from '@/theme/tokens'
 import type { UsageOverview } from '@/types/analytics'
@@ -52,6 +53,14 @@ function presetLabel(preset: Preset, from: string, to: string): string {
   return `${from} – ${to}`
 }
 
+function presetFromRange(from: string, to: string): Preset {
+  const today = localDate(0)
+  if (from === today && to === today) return 'today'
+  if (from === localDate(6) && to === today) return '7'
+  if (from === localDate(29) && to === today) return '30'
+  return 'custom'
+}
+
 function rangeFor(preset: Preset, customFrom: string, customTo: string): { from: string; to: string } {
   const today = localDate(0)
   if (preset === 'today') return { from: today, to: today }
@@ -63,31 +72,48 @@ function rangeFor(preset: Preset, customFrom: string, customTo: string): { from:
 export default function AnalyticsPage() {
   const router = useRouter()
   const searchParams = useSearchParams()
-  const initialFrom = searchParams.get('from')
-  const initialTo = searchParams.get('to')
-  const [preset, setPreset] = useState<Preset>(initialFrom && initialTo ? 'custom' : '7')
-  const [customFrom, setCustomFrom] = useState(initialFrom || localDate(6))
-  const [customTo, setCustomTo] = useState(initialTo || localDate(0))
-  const [accountTypes, setAccountTypes] = useState<string[]>([])
-  const [organizationIds, setOrganizationIds] = useState<string[]>([])
-  const [search, setSearch] = useState('')
-  const [appliedSearch, setAppliedSearch] = useState('')
-  const [page, setPage] = useState(1)
-  const [sort, setSort] = useState('page_views')
+  const initial = readOverviewQuery(searchParams, { from: localDate(6), to: localDate(0) })
+  const [preset, setPreset] = useState<Preset>(searchParams.get('from') && searchParams.get('to') ? presetFromRange(initial.from, initial.to) : '7')
+  const [customFrom, setCustomFrom] = useState(initial.from)
+  const [customTo, setCustomTo] = useState(initial.to)
+  const [accountTypes, setAccountTypes] = useState<string[]>(initial.accountTypes)
+  const [organizationIds, setOrganizationIds] = useState<string[]>(initial.organizationIds)
+  const [search, setSearch] = useState(initial.q)
+  const [appliedSearch, setAppliedSearch] = useState(initial.q)
+  const [page, setPage] = useState(initial.page)
+  const [sort, setSort] = useState(initial.sort)
   const [data, setData] = useState<UsageOverview | null>(null)
   const [loading, setLoading] = useState(true)
   const [exporting, setExporting] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
   const range = rangeFor(preset, customFrom, customTo)
+  const appliedSearchRef = useRef(appliedSearch)
+  const share = overviewQueryString({
+    from: range.from,
+    to: range.to,
+    q: appliedSearch,
+    accountTypes,
+    organizationIds,
+    sort,
+    page,
+  })
 
   useEffect(() => {
     const handle = setTimeout(() => {
-      setAppliedSearch(search.trim())
+      const next = search.trim()
+      if (next === appliedSearchRef.current) return
+      appliedSearchRef.current = next
+      setAppliedSearch(next)
       setPage(1)
     }, 300)
     return () => clearTimeout(handle)
   }, [search])
+
+  useEffect(() => {
+    const current = overviewQueryString(readOverviewQuery(searchParams, { from: '', to: '' }))
+    if (share !== current) router.replace(`/?${share}`, { scroll: false })
+  }, [share, router, searchParams])
 
   useEffect(() => {
     let cancelled = false
@@ -197,7 +223,7 @@ export default function AnalyticsPage() {
           startIcon={<Visibility />}
           onClick={(event) => {
             event.stopPropagation()
-            router.push(`/clients/${params.row.organization_id}?from=${range.from}&to=${range.to}`)
+            router.push(`/clients/${params.row.organization_id}?${share}`)
           }}
           sx={{ color: FOREST, fontWeight: 700 }}
         >
@@ -205,7 +231,7 @@ export default function AnalyticsPage() {
         </Button>
       ),
     },
-  ], [range.from, range.to, router])
+  ], [router, share])
 
   const selectedClients = (data?.directory ?? []).filter((entry) => organizationIds.includes(entry.organization_id))
   const clientCount = data?.kpis.client_count ?? 0
@@ -489,7 +515,7 @@ export default function AnalyticsPage() {
           sortModel={[{ field: sort, sort: 'desc' }]}
           onSortModelChange={(model: GridSortModel) => {
             const field = model[0]?.field
-            if (field === 'page_views' || field === 'unique_users' || field === 'last_seen' || field === 'reports' || field === 'emissions' || field === 'emissions_with_data_pct') {
+            if (field && OVERVIEW_SORTS.includes(field as (typeof OVERVIEW_SORTS)[number])) {
               setSort(field)
               setPage(1)
             }
@@ -497,7 +523,7 @@ export default function AnalyticsPage() {
           pageSizeOptions={[25]}
           disableRowSelectionOnClick
           onRowClick={(params) => {
-            router.push(`/clients/${params.row.organization_id}?from=${range.from}&to=${range.to}`)
+            router.push(`/clients/${params.row.organization_id}?${share}`)
           }}
           getRowClassName={(params) => (params.row.page_views === 0 ? 'quiet-row' : '')}
           sx={{ ...dataGridSx, '& .MuiDataGrid-row': { cursor: 'pointer' } }}

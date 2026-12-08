@@ -13,6 +13,7 @@ import { getUsageClient, getUsageStructure, getUsageUsers } from '@/lib/api'
 import { downloadAnalyticsExport } from '@/lib/download'
 import { formatDateTime } from '@/lib/datetime'
 import { accountTypeColor, accountTypeLabel, tenantRoleLabel } from '@/lib/labels'
+import { overviewQueryString, readOverviewQuery } from '@/lib/overview-query'
 import { backButtonSx, cardSx, codeBadgeSx, dataGridPaperSx, dataGridProps, dataGridSx, pageShellSx, pageTitleSx } from '@/lib/ui'
 import { DEFAULT_PRIMARY, DEFAULT_SECONDARY, SESSIONS } from '@/theme/tokens'
 import type { ClientStructure, UsageClientDetail, UsageUsersPage } from '@/types/analytics'
@@ -34,8 +35,10 @@ export default function AnalyticsClientPage() {
   const searchParams = useSearchParams()
   const organizationId = params.organizationId
   const fallback = defaultRange()
-  const from = searchParams.get('from') || fallback.from
-  const to = searchParams.get('to') || fallback.to
+  const overview = readOverviewQuery(searchParams, fallback)
+  const from = overview.from
+  const to = overview.to
+  const backHref = `/?${overviewQueryString(overview)}`
   const [detail, setDetail] = useState<UsageClientDetail | null>(null)
   const [structure, setStructure] = useState<ClientStructure | null>(null)
   const [users, setUsers] = useState<UsageUsersPage | null>(null)
@@ -118,7 +121,7 @@ export default function AnalyticsClientPage() {
 
   return (
     <Box sx={pageShellSx}>
-      <Button component={Link} href={`/?from=${from}&to=${to}`} startIcon={<ArrowBack />} sx={backButtonSx}>
+      <Button component={Link} href={backHref} startIcon={<ArrowBack />} sx={backButtonSx}>
         กลับไปรายการลูกค้า
       </Button>
       {missing ? (

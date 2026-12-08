@@ -1,12 +1,15 @@
 'use client'
 
 import { FormEvent, useState } from 'react'
-import { useRouter } from 'next/navigation'
+import { useRouter, useSearchParams } from 'next/navigation'
 import { Alert, Box, Button, Paper, TextField, Typography } from '@mui/material'
+import { safeNextPath } from '@/lib/overview-query'
 import { cardSx } from '@/lib/ui'
 
 export default function LoginPage() {
   const router = useRouter()
+  const searchParams = useSearchParams()
+  const nextPath = safeNextPath(searchParams.get('next'))
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState<string | null>(null)
@@ -27,7 +30,7 @@ export default function LoginPage() {
       setError(typeof body.error === 'string' ? body.error : 'เข้าสู่ระบบไม่สำเร็จ')
       return
     }
-    router.push('/')
+    router.push(nextPath)
     router.refresh()
   }
 
