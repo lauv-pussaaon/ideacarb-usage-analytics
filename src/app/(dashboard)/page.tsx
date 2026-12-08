@@ -160,6 +160,16 @@ export default function AnalyticsPage() {
     },
     { field: 'unique_users', headerName: 'ผู้ใช้ไม่นับซ้ำ', flex: 0.8, minWidth: 190, type: 'number' },
     { field: 'page_views', headerName: 'เข้าใช้แพลตฟอร์ม', flex: 0.9, minWidth: 230, type: 'number' },
+    { field: 'reports', headerName: 'รายงานทั้งหมด', flex: 0.7, minWidth: 160, type: 'number' },
+    { field: 'emissions', headerName: 'รายการปล่อยก๊าซ', flex: 0.8, minWidth: 180, type: 'number' },
+    {
+      field: 'emissions_with_data_pct',
+      headerName: 'รายการที่มีข้อมูล',
+      flex: 0.8,
+      minWidth: 180,
+      type: 'number',
+      valueFormatter: (value) => `${Number(value ?? 0)}%`,
+    },
     {
       field: 'last_seen',
       headerName: 'เห็นล่าสุด',
@@ -479,7 +489,7 @@ export default function AnalyticsPage() {
           sortModel={[{ field: sort, sort: 'desc' }]}
           onSortModelChange={(model: GridSortModel) => {
             const field = model[0]?.field
-            if (field === 'page_views' || field === 'unique_users' || field === 'last_seen') {
+            if (field === 'page_views' || field === 'unique_users' || field === 'last_seen' || field === 'reports' || field === 'emissions' || field === 'emissions_with_data_pct') {
               setSort(field)
               setPage(1)
             }

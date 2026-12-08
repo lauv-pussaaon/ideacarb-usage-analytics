@@ -41,7 +41,7 @@ export async function overviewWorkbook(data: UsageOverviewExport): Promise<Buffe
   addSheet(
     workbook,
     'ลูกค้า',
-    ['รหัส', 'ชื่อ', 'ประเภท', 'เข้าใช้แพลตฟอร์ม', 'ผู้ใช้ไม่นับซ้ำ', 'เห็นล่าสุด'],
+    ['รหัส', 'ชื่อ', 'ประเภท', 'เข้าใช้แพลตฟอร์ม', 'ผู้ใช้ไม่นับซ้ำ', 'เห็นล่าสุด', 'รายงานทั้งหมด', 'รายการปล่อยก๊าซ', 'รายการที่มีข้อมูล (%)'],
     data.clients.map((client) => [
       client.code,
       client.name,
@@ -49,6 +49,9 @@ export async function overviewWorkbook(data: UsageOverviewExport): Promise<Buffe
       client.page_views,
       client.unique_users,
       seen(client.last_seen),
+      client.reports,
+      client.emissions,
+      client.emissions_with_data_pct,
     ])
   )
   addSheet(

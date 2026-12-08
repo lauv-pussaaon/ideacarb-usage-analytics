@@ -16,7 +16,19 @@ SORTS = {
     "page_views": "page_views",
     "unique_users": "unique_users",
     "last_seen": "last_seen",
+    "reports": "reports",
+    "emissions": "emissions",
+    "emissions_with_data_pct": "emissions_with_data_pct",
 }
+STRUCTURE_SELECT = """
+          COALESCE(MAX(s.report_count), 0) AS reports,
+          COALESCE(MAX(s.emission_count), 0) AS emissions,
+          COALESCE(MAX(s.emission_with_data_count), 0) AS emissions_with_data,
+          CASE
+            WHEN COALESCE(MAX(s.emission_count), 0) = 0 THEN 0
+            ELSE ROUND(100.0 * MAX(s.emission_with_data_count) / MAX(s.emission_count))
+          END AS emissions_with_data_pct"""
+STRUCTURE_JOIN = "LEFT JOIN client_structure_counts s ON s.organization_id = c.organization_id"
 
 
 def spark_start(end: date) -> date:
@@ -260,11 +272,13 @@ def overview(
               LEFT JOIN usage_daily ud
                 ON ud.organization_id = c.organization_id AND ud.day = days.day
             ) s
-          ) AS sparkline
+          ) AS sparkline,
+{STRUCTURE_SELECT}
         FROM clients c
         LEFT JOIN usage_daily d
           ON d.organization_id = c.organization_id
          AND d.day BETWEEN %s AND %s
+        {STRUCTURE_JOIN}
         WHERE {where}
         GROUP BY c.organization_id, c.code, c.name, c.account_type
         ORDER BY {order} DESC NULLS LAST, c.name
@@ -305,6 +319,10 @@ def overview(
                     "unique_users": int(row["unique_users"]),
                     "last_seen": row["last_seen"].isoformat() if row["last_seen"] else None,
                     "sparkline": [int(value) for value in row["sparkline"]],
+                    "reports": int(row["reports"]),
+                    "emissions": int(row["emissions"]),
+                    "emissions_with_data": int(row["emissions_with_data"]),
+                    "emissions_with_data_pct": int(row["emissions_with_data_pct"]),
                 }
                 for row in rows
             ],
@@ -506,11 +524,13 @@ def overview_export(
             FROM usage_daily_user u
             WHERE u.organization_id = c.organization_id
               AND u.day BETWEEN %s AND %s
-          ) AS last_seen
+          ) AS last_seen,
+{STRUCTURE_SELECT}
         FROM clients c
         LEFT JOIN usage_daily d
           ON d.organization_id = c.organization_id
          AND d.day BETWEEN %s AND %s
+        {STRUCTURE_JOIN}
         WHERE {where}
         GROUP BY c.organization_id, c.code, c.name, c.account_type
         ORDER BY page_views DESC, c.name
@@ -571,6 +591,10 @@ def overview_export(
                 "page_views": int(row["page_views"]),
                 "unique_users": int(row["unique_users"]),
                 "last_seen": row["last_seen"].isoformat() if row["last_seen"] else None,
+                "reports": int(row["reports"]),
+                "emissions": int(row["emissions"]),
+                "emissions_with_data": int(row["emissions_with_data"]),
+                "emissions_with_data_pct": int(row["emissions_with_data_pct"]),
             }
             for row in rows
         ],

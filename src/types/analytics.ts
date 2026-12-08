@@ -13,6 +13,10 @@ export interface UsageClientRow {
   page_views: number
   last_seen: string | null
   sparkline: number[]
+  reports: number
+  emissions: number
+  emissions_with_data: number
+  emissions_with_data_pct: number
 }
 
 export interface UsageDirectoryEntry {
