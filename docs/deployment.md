@@ -1,6 +1,6 @@
 # Deployment
 
-IdeaCarb usage analytics is deployed in place from this checkout with [`deploy/deploy.sh`](../deploy/deploy.sh). It is one Next.js site plus a private FastAPI process. It is not the anlt snapshot app and it is not part of `ideacarb-deployment` `deploy.sh`.
+IdeaCarb usage analytics is deployed in place from this checkout with [`deploy/deploy.sh`](../deploy/deploy.sh). It is one Next.js site plus a private FastAPI process. It is the client-usage monitor. It is not part of `ideacarb-deployment` `deploy.sh`.
 
 On the fleet host the checkout is `~/ideacarb/stacks/ideacarb-usage-analytics`, next to the client stacks and `ideacarb-deployment`.
 
@@ -37,4 +37,4 @@ cd ~/ideacarb/stacks/ideacarb-usage-analytics
   --supabase-env ~/ideacarb/stacks/ideacarb-deployment/deploy.env
 ```
 
-The script reads `DATABASE_URL` from `.env.local`. It prefers `SUPABASE_SERVICE_ROLE_KEY` in the fleet `deploy.env`. A row is stored when it has a user id and its domain is `{code}.ideacarb.com` for an organization with that code. The display name is the user id, because the old table has no name. Rows with no user id, and domains that are not a tenant, are skipped. IP address, user agent, screen, language, and referrer are not copied. Running it again does not double the counts. The anlt snapshot database is not read.
+The script reads `DATABASE_URL` from `.env.local`. It prefers `SUPABASE_SERVICE_ROLE_KEY` in the fleet `deploy.env`. A row is stored when it has a user id and its domain is `{code}.ideacarb.com` for an organization with that code. The display name is the user id, because the old table has no name. Rows with no user id, and domains that are not a tenant, are skipped. IP address, user agent, screen, language, and referrer are not copied. Running it again does not double the counts.

@@ -1,6 +1,6 @@
 # IdeaCarb usage analytics
 
-Signed-in page views for tenant apps. Not the anlt snapshot warehouse and not the admin console.
+Signed-in page views for tenant apps. This is the client-usage monitor. Not the admin console.
 
 ## What is stored
 
@@ -14,12 +14,12 @@ Account types: annual_member, trial, demo, internal, employee, project.
 
 ## Deploy
 
-Public host `https://analytics.ideacarb.com`. The signed-in shell is a top bar on a white page, and the root font size is 22px. Fleet checkout is `~/ideacarb/stacks/ideacarb-usage-analytics`. Next.js is PM2 `ideacarb-usage` on `127.0.0.1:8792`. FastAPI is PM2 `ideacarb-usage-api` on `127.0.0.1:8791`. Role and database are `ideacarb_usage`. Do not point this app at `ideacarb_analytics`.
+Public host `https://analytics.ideacarb.com`. The signed-in shell is a top bar on a white page, and the root font size is 22px. Fleet checkout is `~/ideacarb/stacks/ideacarb-usage-analytics`. Next.js is PM2 `ideacarb-usage` on `127.0.0.1:8792`. FastAPI is PM2 `ideacarb-usage-api` on `127.0.0.1:8791`. Role and database are `ideacarb_usage`.
 
 `./deploy/deploy.sh new` and `update` deploy `origin/master`. `teardown` leaves the database unless `--drop-db` is passed. Do not start a PM2 daemon. `pm2 save` only when other fleet apps are already in the list. Signed-out redirects use `APP_URL`, so the browser stays on the public host instead of `localhost:8792`.
 
 Staff login is `STAFF_USERNAME` / `STAFF_PASSWORD` in gitignored `deploy/deploy.env`. Local `.env.local` points `DATABASE_URL` at the fleet Postgres host. The Next app and API still run on this machine.
 
-Historical signed-in page views are copied from Supabase `app_usage_tracking` with `scripts/import-supabase-usage.py`. That copy keeps user id, role, page, session, and the Bangkok day. It does not keep a display name, and it does not read the anlt snapshot database.
+Historical signed-in page views are copied from Supabase `app_usage_tracking` with `scripts/import-supabase-usage.py`. That copy keeps user id, role, page, session, and the Bangkok day. It does not keep a display name.
 
 `scripts/sync-client-structure.sh` is the one-time collect and the daily job. It runs on the fleet host, reads each `ideacarb_<code>` database as `postgres`, and replaces that client's reports, scope totals, and business units in `ideacarb_usage`. It does not copy user ids or emission line detail. `./deploy/deploy.sh new` and `update` install a crontab for 22:00 Asia/Bangkok. `teardown` removes that crontab.
