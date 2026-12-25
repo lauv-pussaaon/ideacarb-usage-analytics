@@ -155,7 +155,18 @@ export default function AnalyticsPage() {
       minWidth: 280,
       sortable: false,
       renderCell: (params) => (
-        <Typography sx={{ fontWeight: 700, fontSize: '1.15rem', lineHeight: 1.3 }}>
+        <Typography
+          title={params.row.name}
+          sx={{
+            fontWeight: 600,
+            fontSize: '0.8125rem',
+            lineHeight: 1.4,
+            display: '-webkit-box',
+            WebkitLineClamp: 2,
+            WebkitBoxOrient: 'vertical',
+            overflow: 'hidden',
+          }}
+        >
           {params.row.name}
         </Typography>
       ),
